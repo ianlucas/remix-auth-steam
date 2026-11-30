@@ -16,16 +16,22 @@ namespace SteamStrategy {
         request: Request;
         userID: string;
     };
+
+    export type VerifyFunction<User> = (options: VerifyOptions) => Promise<User>;
 }
 
 export class SteamStrategy<User> extends Strategy<User, SteamStrategy.VerifyOptions> {
     name = "steam";
 
+    // remix-auth v4 stores the function as `verify` and v5 as `callback`, so keep our own reference.
+    #verify: SteamStrategy.VerifyFunction<User>;
+
     constructor(
         private options: SteamStrategy.Options | ((request: Request) => Promise<SteamStrategy.Options>),
-        verify: Strategy.VerifyFunction<User, SteamStrategy.VerifyOptions>
+        verify: SteamStrategy.VerifyFunction<User>
     ) {
         super(verify);
+        this.#verify = verify;
     }
 
     async authenticate(request: Request): Promise<User> {
@@ -33,7 +39,7 @@ export class SteamStrategy<User> extends Strategy<User, SteamStrategy.VerifyOpti
         const steamOpenID = new SteamOpenID(returnURL, request);
         if (steamOpenID.shouldValidate()) {
             const userID = await steamOpenID.validate();
-            return await this.verify({
+            return await this.#verify({
                 userID,
                 request
             });
